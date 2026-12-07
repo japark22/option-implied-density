@@ -1,15 +1,16 @@
 name: live
 
-# Fit the real SPXW chain once per trading day near the close
-# (19:50 UTC = 15:50 EDT / 14:50 EST) and log diagnostics to results/live/.
-# GitHub delays or drops scheduled runs under load, so two later backup slots run
-# the same fit; history.csv is de-duplicated on (as-of time, expiry), so a backup
-# that sees the same chain adds nothing.
+# Fit the real SPXW chain once per trading day near the close and log diagnostics to
+# results/live/. Quotes come from Yahoo Finance (about 15 minutes delayed); Cboe's public
+# JSON, used until 2026-11-19, now refuses automated requests. Yahoo's index-option
+# quotes are only reliable while the market is open, so the slots sit late in the
+# session (19:40 UTC = 14:40 EST / 15:40 EDT; 20:40 UTC = 15:40 EST) with a backup;
+# history.csv keeps one fit per expiry per trading day, so later runs add nothing.
 on:
   schedule:
-    - cron: "50 19 * * 1-5"
+    - cron: "40 19 * * 1-5"
+    - cron: "40 20 * * 1-5"
     - cron: "20 21 * * 1-5"
-    - cron: "40 23 * * 1-5"
   workflow_dispatch:
 
 permissions:
@@ -25,12 +26,16 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref }}    # a re-run must commit on top of the latest main, not the original SHA
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: pip
       - run: pip install -e ".[dev]"
       - run: python scripts/live_fit.py
+        env:
+          MARKETDATA_TOKEN: ${{ secrets.MARKETDATA_TOKEN }}   # optional: licensed feed instead of Yahoo
       - name: commit results
         run: |
           git config user.name "rnd-bot"

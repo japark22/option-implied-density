@@ -76,7 +76,7 @@ The point estimates use auto-selection; full tables are in [`results/known_answe
 
 ## Live: real SPXW chains
 
-The same pipeline runs on the real market every trading day. A [GitHub Actions job](.github/workflows/live.yml) downloads Cboe's public delayed SPX chain near the close and fits two PM-settled expiries: the front expiry (0–1 day) and the one closest to a week out. It then appends the diagnostics to [`results/live/history.csv`](results/live/history.csv).
+The same pipeline runs on the real market every trading day. A [GitHub Actions job](.github/workflows/live.yml) downloads the 15-minute delayed SPXW chain late in the session and fits two PM-settled expiries: the front expiry (0–1 day) and the one closest to a week out. It then appends the diagnostics to [`results/live/history.csv`](results/live/history.csv). Until 2026-11-19 the chain came from Cboe's public delayed-quote JSON; on 2026-11-20 that endpoint began refusing automated requests (HTTP 403), so the job now reads the same delayed quotes from Yahoo Finance ([`rnd/io/yahoo.py`](src/rnd/io/yahoo.py)); a licensed feed ([`rnd/io/marketdata.py`](src/rnd/io/marketdata.py)) is used instead when a `MARKETDATA_TOKEN` secret is set. Days in between are missing, not filled in.
 
 ![Latest live fit](results/live/latest_front.png)
 

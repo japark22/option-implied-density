@@ -1,9 +1,15 @@
-"""Fit real SPXW option chains from Cboe's public delayed quotes and log the results.
+"""Fit real SPXW option chains from 15-minute delayed quotes and log the results.
 
 Run once per trading day (GitHub Actions, .github/workflows/live.yml) or by hand:
 
     python scripts/live_fit.py                    # download the current delayed chain
     python scripts/live_fit.py --file chain.json  # reuse a saved payload
+
+Source: Yahoo Finance (``rnd.io.yahoo``, about 15 minutes delayed, no account),
+or Market Data's licensed OPRA feed (``rnd.io.marketdata``) when
+``MARKETDATA_TOKEN`` is set. Until 2026-11-19 the chain came from Cboe's public
+delayed-quote JSON, which began refusing automated requests on 2026-11-20;
+saved payloads from any of the three can be replayed with ``--file``.
 
 For the front (nearest PM-settled) expiry and the expiry closest to one week out:
 
@@ -13,7 +19,7 @@ For the front (nearest PM-settled) expiry and the expiry closest to one week out
 * raw quotes are audited for executable (hard) and mid-only (soft) static arbitrage.
 
 Outputs (derived statistics only - raw quotes are never written):
-    results/live/history.csv          one row per (as-of time, expiry), de-duplicated
+    results/live/history.csv          one row per (trading day, expiry), de-duplicated
     results/live/latest_<label>.png   smile fit vs market bid/ask IVs, and density with band
     results/live/latest.json          the rows of the latest run
 """
@@ -32,26 +38,52 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from rnd.arbitrage import quote_arbitrage, summarize  # noqa: E402
 from rnd.bootstrap import total_uncertainty  # noqa: E402
+from rnd.io import marketdata as md  # noqa: E402
+from rnd.io import yahoo  # noqa: E402
 from rnd.io.cboe import asof_time, chain_from_table, parse_cboe_delayed, settlement_time  # noqa: E402
 
-URL = "https://cdn.cboe.com/api/global/delayed_quotes/options/_SPX.json"
 ET = "America/New_York"
 OUT = ROOT / "results" / "live"
 
 
+def candidate_expiries(listed, now: pd.Timestamp) -> list:
+    """Front and ~one-week PM-settled expiries still open 30 minutes after ``now`` (same rule as pick_expiries)."""
+    live = [e for e in sorted(listed) if settlement_time(e, "SPXW") > now + pd.Timedelta(minutes=30)]
+    if not live:
+        return []
+    target = (now + pd.Timedelta(days=7)).date()
+    week = min(live, key=lambda e: abs((pd.Timestamp(e) - pd.Timestamp(target)).days))
+    return sorted({live[0], week})
+
+
+def download_marketdata(strike_limit: int = 200) -> dict:
+    now = pd.Timestamp.now(tz=ET)
+    exps = candidate_expiries(md.expirations("SPX"), now)
+    if not exps:
+        raise SystemExit("no open SPX expiries listed")
+    payload = md.fetch_spx_chain(exps, strike_limit=strike_limit)
+    payload["fetched_utc"] = pd.Timestamp.now(tz="UTC").isoformat()
+    return payload
+
+
+def parse_payload(payload: dict):
+    """Dispatch on layout: Market Data (``optionSymbol`` arrays), Yahoo (``contracts``), Cboe (``data.options``)."""
+    if "optionSymbol" in payload:
+        return md.parse_chain(payload)
+    if payload.get("source") == "yahoo":
+        return yahoo.parse_chain(payload)
+    return parse_cboe_delayed(payload)
+
+
 def download() -> dict:
-    import requests
-    for attempt in range(3):
-        try:
-            r = requests.get(URL, timeout=60,
-                             headers={"User-Agent": "option-implied-density (academic research)"})
-            r.raise_for_status()
-            return r.json()
-        except Exception:  # noqa: BLE001
-            if attempt == 2:
-                raise
-            import time
-            time.sleep(2 ** attempt)
+    import os
+    if os.environ.get("MARKETDATA_TOKEN"):
+        return download_marketdata()
+    now = pd.Timestamp.now(tz=ET)
+    payload = yahoo.fetch_chain(lambda listed: candidate_expiries(listed, now))
+    if not payload["contracts"]:
+        raise SystemExit("Yahoo returned no option contracts")
+    return payload
 
 
 def pick_expiries(df: pd.DataFrame, asof: pd.Timestamp) -> dict:
@@ -147,9 +179,11 @@ def main():
     a = ap.parse_args()
     payload = json.load(open(a.file)) if a.file else download()
     fetched = pd.Timestamp.now(tz="UTC")
-    if a.file and payload.get("timestamp"):
+    if payload.get("fetched_utc"):
+        fetched = pd.Timestamp(payload["fetched_utc"])
+    elif a.file and payload.get("timestamp"):
         fetched = pd.Timestamp(payload["timestamp"]).tz_localize("UTC")
-    df, meta = parse_cboe_delayed(payload)
+    df, meta = parse_payload(payload)
     if df.empty:
         raise SystemExit("empty payload")
     asof = asof_time(df, fetched)
@@ -158,9 +192,10 @@ def main():
     hist = pd.read_csv(hist_p) if hist_p.exists() else pd.DataFrame()
     rows, errors = [], []
     for label, exp in pick_expiries(df, asof).items():
-        if len(hist) and ((hist["asof_et"] == asof.strftime("%Y-%m-%d %H:%M:%S")) &
+        # one fit per expiry per trading day: the first run that sees the day's chain wins
+        if len(hist) and ((hist["asof_et"].astype(str).str[:10] == asof.strftime("%Y-%m-%d")) &
                           (hist["expiry"] == str(exp))).any():
-            print(f"{label} {exp}: already logged for as-of {asof}, skipping")
+            print(f"{label} {exp}: already logged for {asof:%Y-%m-%d}, skipping")
             continue
         try:
             row, chain, tu, base = fit_one(df, exp, asof, a.boot, seed=int(asof.timestamp()) % 10_000)
