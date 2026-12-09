@@ -27,6 +27,7 @@ makes it worse.
 """
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass, field
 from typing import NamedTuple, Optional
 
@@ -106,6 +107,7 @@ class Implied:
     tu: TotalUncertainty
     base: FitResult
     warnings: list = field(default_factory=list)
+    seconds: dict = field(default_factory=dict)      # wall time of the download and of the fit
 
     # ---- the distribution -------------------------------------------------
     @property
@@ -243,6 +245,7 @@ def implied(ticker: str = "SPX", expiry=None, days: float = 30.0, n_boot: int = 
     """
     yt, name, preferred, european = resolve(ticker)
     now = now if now is not None else pd.Timestamp.now(tz="UTC")
+    t0 = time.perf_counter()
     if payload is None:
         payload = yahoo.fetch_chain(lambda listed: [choose_expiry(listed, now, expiry, days)],
                                     ticker=yt, yf=yf)
@@ -254,7 +257,9 @@ def implied(ticker: str = "SPX", expiry=None, days: float = 30.0, n_boot: int = 
     exp = choose_expiry(df["expiry"].unique(), asof, expiry, days)
     root = _pick_root(df, exp, preferred)
     chain = chain_from_table(df, exp, asof, root=root)
+    t1 = time.perf_counter()
     tu = total_uncertainty(chain, n_boot=n_boot, seed=seed, n_jobs=n_jobs)
+    t2 = time.perf_counter()
     base = tu.ensembles[tu.best].base
 
     warnings = []
@@ -271,4 +276,5 @@ def implied(ticker: str = "SPX", expiry=None, days: float = 30.0, n_boot: int = 
                         "treat the result with caution")
     spot = meta.get("underlying_price")
     return Implied(ticker=yt, name=name, root=root, european=european, asof=asof, fetched=fetched,
-                   spot=float(spot) if spot else None, chain=chain, tu=tu, base=base, warnings=warnings)
+                   spot=float(spot) if spot else None, chain=chain, tu=tu, base=base, warnings=warnings,
+                   seconds={"download": t1 - t0, "fit": t2 - t1})

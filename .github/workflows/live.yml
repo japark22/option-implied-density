@@ -43,8 +43,9 @@ jobs:
       # made during the session.
       - name: refresh the README example with today's S&P 500 output
         run: |
-          python -m rnd SPX --days 30 --plot /tmp/example_spx.png > /tmp/example_spx.txt \
-            || { echo "::warning::README example not refreshed; fits are still committed"; exit 0; }
+          python -m rnd SPX --days 30 --plot /tmp/example_spx.png > /tmp/example_spx.txt 2> /tmp/rnd.err \
+            || { echo "::warning::README example not refreshed: $(tail -1 /tmp/rnd.err)"; exit 0; }
+          echo "::notice title=rnd SPX::$(tail -1 /tmp/rnd.err)"
           old=results/live/example_spx.txt
           if grep -q "hours old" /tmp/example_spx.txt && [ -f "$old" ] && ! grep -q "hours old" "$old"; then
             echo "::notice::quotes are from a closed market; keeping the in-session example"

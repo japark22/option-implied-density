@@ -157,8 +157,10 @@ def test_command_line(capsys, tmp_path):
     png = tmp_path / "spx.png"
     code = main(["SPX", "--expiry", "2026-11-06", "--below", "6500", "--between", "6600", "6900",
                  "--boot", "3", "--plot", str(png)], yf=yf)
-    out = capsys.readouterr().out
+    cap = capsys.readouterr()
+    out = cap.out
     assert code == 0 and png.stat().st_size > 10_000
+    assert cap.err.splitlines()[-1].startswith("rnd: download")
     assert "below 6,500.00" in out and "between 6,600.00 and 6,900.00" in out
     assert "implied range at expiry" in out
 

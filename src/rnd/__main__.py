@@ -14,6 +14,7 @@ import argparse
 import json
 import os
 import sys
+import time
 
 from .chain import InsufficientData
 from .market import DEFAULT_MOVES, expiries, implied
@@ -53,10 +54,12 @@ def main(argv=None, yf=None) -> int:
         print(f"rnd: reading {a.ticker.upper()} options from Yahoo Finance, then fitting "
               f"({a.boot} bootstrap draws on {a.jobs} core{'s' if a.jobs != 1 else ''}; "
               "--boot 20 is quicker)...", file=sys.stderr)
+        t0 = time.perf_counter()
         d = implied(a.ticker, expiry=a.expiry, days=a.days, n_boot=a.boot, yf=yf, n_jobs=a.jobs)
     except (InsufficientData, ValueError, RuntimeError) as e:
         print(f"rnd: {e}", file=sys.stderr)
         return 1
+    t1 = time.perf_counter()
     extra = ([(f"below {x:,.2f}", d.prob_below(x)) for x in a.below]
              + [(f"above {x:,.2f}", d.prob_above(x)) for x in a.above]
              + [(f"between {lo:,.2f} and {hi:,.2f}", d.prob_between(lo, hi)) for lo, hi in a.between])
@@ -67,9 +70,13 @@ def main(argv=None, yf=None) -> int:
         print(json.dumps(out, indent=1))
     else:
         print(d.report(a.moves, extra))
+    t2 = time.perf_counter()
     if a.plot:
         d.plot(a.plot)
         print(f"chart saved to {a.plot}", file=sys.stderr)
+    print(f"rnd: download {d.seconds['download']:.1f}s, fit {d.seconds['fit']:.1f}s, "
+          f"report {t2 - t1:.1f}s, chart {time.perf_counter() - t2:.1f}s, "
+          f"total {time.perf_counter() - t0:.1f}s", file=sys.stderr)
     return 0
 
 
