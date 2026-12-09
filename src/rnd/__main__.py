@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 
 from .chain import InsufficientData
@@ -36,6 +37,8 @@ def build_parser() -> argparse.ArgumentParser:
                     help="percentage moves for the table (default: -10 -5 -2 2 5 10)")
     ap.add_argument("--plot", metavar="FILE", help="save the chart to FILE (png)")
     ap.add_argument("--boot", type=int, default=60, help="bootstrap draws behind the band (default 60)")
+    ap.add_argument("--jobs", type=int, default=min(os.cpu_count() or 1, 8),
+                    help="worker processes for the bootstrap (default: CPU cores, at most 8)")
     ap.add_argument("--list", action="store_true", help="list expiries and exit")
     ap.add_argument("--json", action="store_true", help="print JSON instead of text")
     return ap
@@ -48,8 +51,9 @@ def main(argv=None, yf=None) -> int:
             print("\n".join(str(e) for e in expiries(a.ticker, yf=yf)))
             return 0
         print(f"rnd: reading {a.ticker.upper()} options from Yahoo Finance, then fitting "
-              f"({a.boot} bootstrap draws; --boot 20 is quicker)...", file=sys.stderr)
-        d = implied(a.ticker, expiry=a.expiry, days=a.days, n_boot=a.boot, yf=yf)
+              f"({a.boot} bootstrap draws on {a.jobs} core{'s' if a.jobs != 1 else ''}; "
+              "--boot 20 is quicker)...", file=sys.stderr)
+        d = implied(a.ticker, expiry=a.expiry, days=a.days, n_boot=a.boot, yf=yf, n_jobs=a.jobs)
     except (InsufficientData, ValueError, RuntimeError) as e:
         print(f"rnd: {e}", file=sys.stderr)
         return 1

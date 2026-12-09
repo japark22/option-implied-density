@@ -189,3 +189,18 @@ def test_readme_example_block_is_replaced_in_place():
     assert u.render(readme, "   \n") == readme and u.render("no markers", "x") == "no markers"
     real = (path.parents[1] / "README.md").read_text(encoding="utf-8")
     assert real.count(u.START) == 1 and real.index(u.START) < real.index(u.END)
+
+
+def test_worker_processes_do_not_change_the_bootstrap():
+    from rnd.bootstrap import bootstrap_rnd
+    from rnd.io.cboe import asof_time, chain_from_table
+
+    p = payload_for(spx_feed())
+    df, _ = yahoo.parse_chain(p)
+    chain = chain_from_table(df, "2026-11-06", asof_time(df, pd.Timestamp(p["fetched_utc"])))
+    x = np.array([6300.0, 6700.0, 7000.0])
+    one = bootstrap_rnd(chain, n_boot=4, method="spline", seed=3)
+    two = bootstrap_rnd(chain, n_boot=4, method="spline", seed=3, n_jobs=2)
+    assert len(one.reps) == len(two.reps) == 4 and one.n_failed == two.n_failed == 0
+    for a, b in zip(one.reps, two.reps):
+        assert np.array_equal(a.rnd.cdf(x), b.rnd.cdf(x))

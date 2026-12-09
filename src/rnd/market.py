@@ -230,12 +230,16 @@ def _pick_root(df: pd.DataFrame, expiry, preferred: Optional[str]) -> str:
 
 
 def implied(ticker: str = "SPX", expiry=None, days: float = 30.0, n_boot: int = 60, seed: int = 0,
-            payload: Optional[dict] = None, yf=None, now: Optional[pd.Timestamp] = None) -> Implied:
+            payload: Optional[dict] = None, yf=None, now: Optional[pd.Timestamp] = None,
+            n_jobs: int = 1) -> Implied:
     """Download one expiry of ``ticker`` and fit the distribution its options imply.
 
     ``expiry`` is a date; without it the listed expiry closest to ``days`` calendar days
     ahead is used. ``payload`` replays a saved ``rnd.io.yahoo.fetch_chain`` result
-    instead of downloading. ``n_boot`` sets the bootstrap size behind the band.
+    instead of downloading. ``n_boot`` sets the bootstrap size behind the band, and
+    ``n_jobs`` spreads those refits over worker processes without changing the result.
+    (On macOS and Windows a script that passes ``n_jobs`` > 1 needs the usual
+    ``if __name__ == "__main__":`` guard; the ``rnd`` command already has it.)
     """
     yt, name, preferred, european = resolve(ticker)
     now = now if now is not None else pd.Timestamp.now(tz="UTC")
@@ -250,7 +254,7 @@ def implied(ticker: str = "SPX", expiry=None, days: float = 30.0, n_boot: int = 
     exp = choose_expiry(df["expiry"].unique(), asof, expiry, days)
     root = _pick_root(df, exp, preferred)
     chain = chain_from_table(df, exp, asof, root=root)
-    tu = total_uncertainty(chain, n_boot=n_boot, seed=seed)
+    tu = total_uncertainty(chain, n_boot=n_boot, seed=seed, n_jobs=n_jobs)
     base = tu.ensembles[tu.best].base
 
     warnings = []

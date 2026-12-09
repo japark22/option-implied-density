@@ -72,8 +72,34 @@ def perturb_chain(chain: OptionChain, rng: np.random.Generator) -> OptionChain:
     return chain.with_quotes(cb, ca, pb, pa)
 
 
+def _fit_replicate(args):
+    """One bootstrap refit; module-level so worker processes can import it."""
+    chain, method, grid_n, kw = args
+    try:
+        return fit_rnd(chain, method=method, grid_n=grid_n, **kw)
+    except Exception:  # noqa: BLE001 - a failed replicate is counted, not hidden
+        return None
+
+
+def _fit_all(jobs: list, n_jobs: int) -> list:
+    """Refit every replicate, in worker processes when ``n_jobs`` > 1.
+
+    The perturbed chains are drawn before this is called, so the result does not
+    depend on how many workers there are. If a pool cannot be started the refits
+    simply run in this process.
+    """
+    if n_jobs > 1 and len(jobs) > 1:
+        try:
+            from concurrent.futures import ProcessPoolExecutor
+            with ProcessPoolExecutor(max_workers=min(n_jobs, len(jobs))) as ex:
+                return list(ex.map(_fit_replicate, jobs, chunksize=max(1, len(jobs) // (4 * n_jobs))))
+        except Exception:  # noqa: BLE001 - e.g. no process support in a sandbox
+            pass
+    return [_fit_replicate(j) for j in jobs]
+
+
 def bootstrap_rnd(chain: OptionChain, n_boot: int = 200, method: str = "svi",
-                  seed: int = 0, grid_n: int = 801, **fit_kw) -> RNDEnsemble:
+                  seed: int = 0, grid_n: int = 801, n_jobs: int = 1, **fit_kw) -> RNDEnsemble:
     """Bootstrap the full pipeline over quote uncertainty.
 
     Model *selection* and *tuning* are done once on the observed quotes and
@@ -88,12 +114,12 @@ def bootstrap_rnd(chain: OptionChain, n_boot: int = 200, method: str = "svi",
     if chosen == "spline" and "lam" not in kw:
         kw["lam"] = base.fit.lam
     rng = np.random.default_rng(seed)
-    reps, failed = [], 0
-    for _ in range(n_boot):
-        try:
-            reps.append(fit_rnd(perturb_chain(chain, rng), method=chosen, grid_n=grid_n, **kw))
-        except Exception:  # noqa: BLE001 - a failed replicate is counted, not hidden
-            failed += 1
+    # Only the perturbation consumes the generator, so drawing every chain first
+    # gives the same replicates as drawing and fitting one at a time.
+    jobs = [(perturb_chain(chain, rng), chosen, grid_n, kw) for _ in range(n_boot)]
+    fits = _fit_all(jobs, n_jobs)
+    reps = [f for f in fits if f is not None]
+    failed = len(fits) - len(reps)
     if not reps:
         raise RuntimeError("all bootstrap replicates failed")
     return RNDEnsemble(base=base, reps=reps, n_failed=failed)
@@ -140,11 +166,13 @@ class TotalUncertainty:
 
 
 def total_uncertainty(chain: OptionChain, n_boot: int = 100, seed: int = 0, grid_n: int = 801,
-                      methods=("svi", "spline"), max_rmse_halfspreads: float = 2.0) -> TotalUncertainty:
+                      methods=("svi", "spline"), max_rmse_halfspreads: float = 2.0,
+                      n_jobs: int = 1) -> TotalUncertainty:
     ens = {}
     for i, m in enumerate(methods):
         try:
-            ens[m] = bootstrap_rnd(chain, n_boot=n_boot, method=m, seed=seed + i, grid_n=grid_n)
+            ens[m] = bootstrap_rnd(chain, n_boot=n_boot, method=m, seed=seed + i, grid_n=grid_n,
+                                   n_jobs=n_jobs)
         except Exception:  # noqa: BLE001 - a fitter may legitimately fail on a thin chain
             continue
     if not ens:

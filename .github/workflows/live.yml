@@ -38,12 +38,20 @@ jobs:
           MARKETDATA_TOKEN: ${{ secrets.MARKETDATA_TOKEN }}   # optional: licensed feed instead of Yahoo
       - name: score past fits against realised closes
         run: python scripts/score_live.py || echo "::warning::scorecard step failed; fits are still committed"
+      # A run that GitHub starts hours late sees quotes from a closed market. Such an
+      # example is kept only if there is nothing better: it never replaces one that was
+      # made during the session.
       - name: refresh the README example with today's S&P 500 output
         run: |
-          python -m rnd SPX --days 30 --plot results/live/example_spx.png > /tmp/example_spx.txt \
-            && mv /tmp/example_spx.txt results/live/example_spx.txt \
-            && python scripts/update_readme_example.py \
-            || echo "::warning::README example not refreshed; fits are still committed"
+          python -m rnd SPX --days 30 --plot /tmp/example_spx.png > /tmp/example_spx.txt \
+            || { echo "::warning::README example not refreshed; fits are still committed"; exit 0; }
+          old=results/live/example_spx.txt
+          if grep -q "hours old" /tmp/example_spx.txt && [ -f "$old" ] && ! grep -q "hours old" "$old"; then
+            echo "::notice::quotes are from a closed market; keeping the in-session example"
+            exit 0
+          fi
+          mv /tmp/example_spx.txt "$old" && mv /tmp/example_spx.png results/live/example_spx.png
+          python scripts/update_readme_example.py
       - name: commit results
         run: |
           git config user.name "rnd-bot"
