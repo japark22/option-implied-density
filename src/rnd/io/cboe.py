@@ -27,6 +27,7 @@ from ..chain import OptionChain
 SYMBOL_RE = re.compile(r"^(?P<root>[A-Z]+?)(?P<ymd>\d{6})(?P<cp>[CP])(?P<strike>\d{8})$")
 NUMERIC = ["bid", "ask", "bid_size", "ask_size", "iv", "open_interest", "volume", "last_trade_price"]
 ET = "America/New_York"
+AM_SETTLED = {"SPX", "NDX", "RUT"}
 
 
 def parse_symbol(sym: str) -> Optional[dict]:
@@ -57,8 +58,9 @@ def parse_cboe_delayed(payload: dict) -> tuple[pd.DataFrame, dict]:
 
 
 def settlement_time(expiry, root: str, pm_close: str = "16:00") -> pd.Timestamp:
-    """PM-settled roots expire at the close (16:00 ET, 13:00 on early-close days); AM-settled SPX at 09:30 ET."""
-    t = "09:30" if root == "SPX" else pm_close
+    """PM-settled roots expire at the close (16:00 ET, 13:00 on early-close days); the AM-settled
+    monthly index roots (SPX, NDX, RUT) at 09:30 ET."""
+    t = "09:30" if root in AM_SETTLED else pm_close
     return pd.Timestamp(f"{expiry} {t}").tz_localize(ET)
 
 

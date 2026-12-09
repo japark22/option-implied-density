@@ -1,12 +1,61 @@
 # option-implied-density
 
-**Breeden-Litzenberger with error bars, plus a test that shows when those error bars are wrong.**
+**What do option prices say will happen? One command turns an option chain into a probability distribution, with error bars, and a test that shows when those error bars are wrong.**
+
+![What option prices imply for the S&P 500 about 30 days out](results/live/example_spx.png)
+
+*Redrawn every trading day by [CI](.github/workflows/live.yml) from 15-minute delayed quotes. The curve is the distribution the option market is trading; the band is how far bid-ask noise and the choice of smile model can move it.*
+
+## Try it
+
+```bash
+pip install git+https://github.com/japark22/option-implied-density
+
+rnd SPX                          # S&P 500, the expiry closest to 30 days out
+rnd SPX --days 7 --below 7000    # a week out, and the probability of finishing below 7,000
+rnd AAPL --expiry 2027-01-15     # any optionable stock or ETF (see the caveat below)
+rnd SPX --plot spx.png --json    # save the chart, print JSON
+```
+
+This is the command's real output on the latest run. The block is rewritten by CI, not typed by hand:
+
+<!-- live-example:start -->
+*(filled in by the next scheduled run)*
+<!-- live-example:end -->
+
+The same thing from Python:
+
+```python
+import rnd
+
+d = rnd.implied("SPX", days=30)   # download one expiry and fit it
+d.prob_below(7000)                # Estimate(p, lo, hi): probability with its band
+d.prob_between(7100, 7400)
+d.interval(0.90)                  # the range holding 90% of the weight
+d.table()                         # probabilities of -10% ... +10% moves as a DataFrame
+d.warnings                        # anything that makes this fit less trustworthy
+d.plot("spx.png")
+```
+
+**Why trust the numbers**
+
+- **Error bars include model risk.** Each probability comes with a band from a bid-ask bootstrap of the whole pipeline, combined across two structurally different smile models.
+- **Checked where the answer is known.** Four synthetic markets with exact densities; the study below reports where the method works and where it does not (same-day options are the hard case).
+- **Scored against what happened.** Every published S&P 500 fit is compared with the realised close in the [live scorecard](results/live/SCORECARD.md).
+
+**Read this before using it**
+
+- These are **risk-neutral** probabilities: the weights at which options trade, including a premium for bearing risk. They are not a forecast and tend to overstate the chance of a fall.
+- The method assumes European exercise. That holds for index options (`SPX`, `NDX`, `RUT`, `XSP`). Stock and ETF options are American, so those results are an approximation, and the output says so.
+- Quotes come from Yahoo Finance through `yfinance`: delayed about 15 minutes, unofficial, and most reliable during the US session. Outside it the output carries a warning.
+- Only the S&P 500 is run and scored every day. Other tickers go through the same code but are not monitored here.
+- Research code, not investment advice.
+
+## Research at a glance
 
 ![Known-answer test](results/figures/known_answer_hero.png)
 
 *Each panel is a world whose true density is known. The engine sees only realistic bid/ask quotes (SPX tick sizes, fair value placed randomly inside the spread, zero-bid wings) and has to recover the density. Bottom left: the parametric SVI smile cannot represent a bimodal event. Its pricing error (38 half-spreads) gives it away, and auto-selection switches to the spline.*
-
-## Research at a glance
 
 **Question.** Option prices contain the market's full probability distribution for the index, but quotes are noisy intervals. How accurately can that distribution be recovered, and can the error bars be trusted?
 
@@ -103,16 +152,19 @@ A fitted density is a forecast, and the next close is its outcome. After each ex
 
 The tests and the minimum sample (30 scored fits) were written down before any outcome was scored. Front-expiry fits do not overlap; week-ahead fits do, and use Newey-West errors. Because the densities are risk-neutral, a rejection is information about the risk premium, not a fitting error, and the scorecard reports which way it points.
 
-## Quickstart
+## Working on the code
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 pytest -q                                   # offline tests
+python -m rnd SPX                           # the command line, from the checkout
 python scripts/known_answer_study.py        # regenerates results/ (~10 min on 2 cores)
 python scripts/live_fit.py                  # fit today's real SPXW chains (delayed quotes)
 python scripts/score_live.py                # score past fits against realised closes
 ```
+
+With your own quotes instead of Yahoo's:
 
 ```python
 from rnd import OptionChain, fit_rnd
@@ -131,15 +183,17 @@ print(fit.summary())                                       # F, DF, fit RMSE in 
 - **Risk-neutral, not real-world.** The density is the market's risk-neutral distribution, not a forecast. The validation tools exist to measure that gap, not to hide it.
 - **Synthetic microstructure.** The study's quotes are realistic but synthetic. Real chains have stale quotes, crossed markets and clustered strikes. The raw-quote arbitrage audit is there to catch these.
 - **One expiry at a time.** There is no calendar-arbitrage enforcement across expiries.
+- **American options are approximated.** `rnd.implied` on a stock or ETF ignores early exercise and discrete dividends. The parity forward is read from near-the-money quotes, where the early-exercise premium is small but not zero.
 - **Coverage numbers are a best case.** The bootstrap and the simulator share one noise model: fair value is uniform inside the spread and independent across strikes. Real quote errors are correlated and stale, so real-world coverage will be lower. A different smile family could also move the union band.
 - **`auto` leans towards the spline.** It picks the lower in-sample pricing RMSE, and the spline is tuned to about 0.58 half-spreads by construction. It is a mild bias, but `model_spread` and the union band exist so you never rely on the choice alone.
 
 ## Layout
 
 ```
-src/rnd/       black.py · chain.py (parity forward, OTM table) · smile.py (SVI, spline) · density.py (BL)
+src/rnd/       market.py (rnd.implied: ticker to distribution) · __main__.py (the rnd command)
+               black.py · chain.py (parity forward, OTM table) · smile.py (SVI, spline) · density.py (BL)
                bootstrap.py (quote + model uncertainty) · arbitrage.py · validation.py · synthetic.py · io/
-scripts/       known_answer_study.py · live_fit.py · score_live.py · fit_cboe_snapshot.py
+scripts/       known_answer_study.py · live_fit.py · score_live.py · update_readme_example.py · fit_cboe_snapshot.py
 results/       study outputs (CSV, markdown, figure) and live/ real-chain fits - all generated
 docs/          METHODOLOGY.md (derivations, design choices, references)
 ```
