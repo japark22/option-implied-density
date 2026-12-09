@@ -93,14 +93,25 @@ Each row of the history records:
 
 The fit uses the chain's **as-of time** (its newest trade), not the download time. Raw quotes are never stored.
 
+### Were the densities right? The live scorecard
+
+A fitted density is a forecast, and the next close is its outcome. After each expiry, [`scripts/score_live.py`](scripts/score_live.py) joins every past fit to the official S&P 500 close and updates [`results/live/SCORECARD.md`](results/live/SCORECARD.md):
+
+- **Coverage.** How often the close fell inside the 5–95% and 1–99% quantiles, tested against the nominal rate.
+- **Variance ratio.** The mean of z² with z = (close − forward) ÷ implied standard deviation. Below one, the options priced more variance than was realised, which is the variance risk premium measured one expiry at a time.
+- **Exact PIT.** Each fit now saves its CDF on a 5-point grid, so the probability integral transform is exact and a Berkowitz test runs once 30 are available.
+
+The tests and the minimum sample (30 scored fits) were written down before any outcome was scored. Front-expiry fits do not overlap; week-ahead fits do, and use Newey-West errors. Because the densities are risk-neutral, a rejection is information about the risk premium, not a fitting error, and the scorecard reports which way it points.
+
 ## Quickstart
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
-pytest -q                                   # 29 tests, offline
+pytest -q                                   # offline tests
 python scripts/known_answer_study.py        # regenerates results/ (~10 min on 2 cores)
-python scripts/live_fit.py                  # fit today's real SPXW chains (Cboe delayed quotes)
+python scripts/live_fit.py                  # fit today's real SPXW chains (delayed quotes)
+python scripts/score_live.py                # score past fits against realised closes
 ```
 
 ```python
@@ -128,7 +139,7 @@ print(fit.summary())                                       # F, DF, fit RMSE in 
 ```
 src/rnd/       black.py · chain.py (parity forward, OTM table) · smile.py (SVI, spline) · density.py (BL)
                bootstrap.py (quote + model uncertainty) · arbitrage.py · validation.py · synthetic.py · io/
-scripts/       known_answer_study.py · live_fit.py · fit_cboe_snapshot.py
+scripts/       known_answer_study.py · live_fit.py · score_live.py · fit_cboe_snapshot.py
 results/       study outputs (CSV, markdown, figure) and live/ real-chain fits - all generated
 docs/          METHODOLOGY.md (derivations, design choices, references)
 ```

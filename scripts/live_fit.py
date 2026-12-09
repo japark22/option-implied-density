@@ -22,6 +22,7 @@ Outputs (derived statistics only - raw quotes are never written):
     results/live/history.csv          one row per (trading day, expiry), de-duplicated
     results/live/latest_<label>.png   smile fit vs market bid/ask IVs, and density with band
     results/live/latest.json          the rows of the latest run
+    results/live/cdf/<asof>_<expiry>.csv  the fitted CDF on a 5-point grid (for exact PITs in score_live.py)
 """
 from __future__ import annotations
 
@@ -172,6 +173,16 @@ def figure(label, row, chain, tu, base, path):
     plt.close(fig)
 
 
+def save_cdf(rnd, row):
+    """Keep the fitted CDF on a 5-point grid so scripts/score_live.py can compute the exact PIT later."""
+    lo, hi = rnd.quantile([0.0005, 0.9995])
+    x = np.arange(np.floor(lo / 5) * 5, np.ceil(hi / 5) * 5 + 5, 5.0)
+    stamp = pd.Timestamp(row["asof_et"]).strftime("%Y%m%dT%H%M%S")
+    p = OUT / "cdf" / f"{stamp}_{row['expiry']}.csv"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    pd.DataFrame({"x": x, "cdf": rnd.cdf(x)}).to_csv(p, index=False, float_format="%.6g")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--file")
@@ -201,6 +212,7 @@ def main():
             row, chain, tu, base = fit_one(df, exp, asof, a.boot, seed=int(asof.timestamp()) % 10_000)
             row["label"] = label
             figure(label, row, chain, tu, base, OUT / f"latest_{label}.png")
+            save_cdf(base.rnd, row)
             rows.append(row)
         except Exception as e:  # noqa: BLE001 - record and continue with the other expiry
             errors.append(f"{label} {exp}: {type(e).__name__}: {e}")

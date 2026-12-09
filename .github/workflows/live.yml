@@ -36,6 +36,8 @@ jobs:
       - run: python scripts/live_fit.py
         env:
           MARKETDATA_TOKEN: ${{ secrets.MARKETDATA_TOKEN }}   # optional: licensed feed instead of Yahoo
+      - name: score past fits against realised closes
+        run: python scripts/score_live.py || echo "::warning::scorecard step failed; fits are still committed"
       - name: commit results
         run: |
           git config user.name "rnd-bot"
