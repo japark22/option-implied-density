@@ -74,7 +74,7 @@ def test_probabilities_match_the_known_answer():
     feed = spx_feed()
     d = rnd.implied("SPX", payload=payload_for(feed), n_boot=20)
     truth = Lognormal(6700.0, 0.15, feed.T("2026-11-06"))
-    assert d.european and d.root == "SPXW" and d.warnings == []
+    assert d.european and d.root == "SPXW" and d.warnings == [] and d.notes == []
     assert d.expiry == pd.Timestamp("2026-11-06 16:00", tz=ET)
     assert abs(d.forward - 6700.0) < 1.0 and d.spot == 6700.0
     for x in (6300.0, 6500.0, 6700.0):
@@ -98,7 +98,7 @@ def test_table_and_report_are_built_from_the_same_estimates():
     assert np.allclose(t["level"], 6700.0 * (1 + t["move_pct"] / 100))
     text = d.report(extra=[("below 6,500.00", d.prob_below(6500.0))])
     assert "S&P 500 (SPXW)" in text and "below 6,500.00" in text
-    assert "not a forecast" in text and "warning" not in text
+    assert "not a forecast" in text and "warning" not in text and "note:" not in text
     s = d.summary()
     json.dumps(s)
     assert s["model"] in ("svi", "spline") and s["n_quotes"] > 50 and s["hard_arbitrage"] == 0
@@ -144,8 +144,19 @@ def test_warnings_say_what_is_wrong():
     assert len(d.warnings) == 1 and "American-style" in d.warnings[0]
     assert "warning: American-style" in d.report()
 
+    # hours after the close is not a fault of the fit: it is a note, with the time it refers to
     stale = rnd.implied("SPX", payload=payload_for(spx_feed(), fetched="2026-10-09T08:00:00+00:00"), n_boot=3)
-    assert len(stale.warnings) == 1 and "hours old" in stale.warnings[0]
+    assert stale.warnings == [] and len(stale.notes) == 1
+    assert "hours old" in stale.notes[0] and "2026-10-08 15:44 ET" in stale.notes[0]
+    assert "note: the newest trade" in stale.report() and "warning" not in stale.report()
+
+    # quotes that contradict each other are a fault, and the fit says so
+    crossed = payload_for(spx_feed())
+    for c in crossed["contracts"]:
+        if c["contractSymbol"][10] == "C" and 6500 <= c["strike"] <= 6900 and int(c["strike"]) % 20 == 0:
+            c["bid"], c["ask"] = c["bid"] + 40.0, c["ask"] + 40.0      # stale calls from a higher market
+    d = rnd.implied("SPX", payload=crossed, n_boot=3)
+    assert any("executable arbitrage violations" in w for w in d.warnings)
 
     thin = FakeTicker(6700.0, 0.15, np.arange(6600, 6800, 25.0), (("SPXW", 1),))
     d = rnd.implied("SPX", payload=payload_for(thin), n_boot=3)

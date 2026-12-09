@@ -4,7 +4,7 @@
 
 ![What option prices imply for the S&P 500 about 30 days out](results/live/example_spx.png)
 
-*Redrawn every trading day by [CI](.github/workflows/live.yml) from 15-minute delayed quotes. The curve is the distribution the option market is trading; the band is how far bid-ask noise and the choice of smile model can move it.*
+*Redrawn after every US close by [CI](.github/workflows/live.yml) from the closing quotes. The curve is the distribution the option market is trading; the band is how far bid-ask noise and the choice of smile model can move it.*
 
 ## Try it
 
@@ -68,7 +68,7 @@ d.plot("spx.png")
 
 - These are **risk-neutral** probabilities: the weights at which options trade, including a premium for bearing risk. They are not a forecast and tend to overstate the chance of a fall.
 - The method assumes European exercise. That holds for index options (`SPX`, `NDX`, `RUT`, `XSP`). Stock and ETF options are American, so those results are an approximation, and the output says so.
-- Quotes come from Yahoo Finance through `yfinance`: delayed about 15 minutes, unofficial, and most reliable during the US session. Outside it the output carries a warning.
+- Quotes come from Yahoo Finance through `yfinance`: delayed about 15 minutes and unofficial. They are cleanest after the close. During the session, and above all in a fast market, the feed returns quotes from different moments that contradict each other; the command counts those contradictions and warns when there are many. After the close it adds a note that the answer is the market as of the close, not now.
 - Only the S&P 500 is run and scored every day. Other tickers go through the same code but are not monitored here.
 - Research code, not investment advice.
 
@@ -146,7 +146,7 @@ The point estimates use auto-selection; full tables are in [`results/known_answe
 
 ## Live: real SPXW chains
 
-The same pipeline runs on the real market every trading day. A [GitHub Actions job](.github/workflows/live.yml) downloads the 15-minute delayed SPXW chain late in the session and fits two PM-settled expiries: the front expiry (0–1 day) and the one closest to a week out. It then appends the diagnostics to [`results/live/history.csv`](results/live/history.csv). Until 2026-11-19 the chain came from Cboe's public delayed-quote JSON; on 2026-11-20 that endpoint began refusing automated requests (HTTP 403), so the job now reads the same delayed quotes from Yahoo Finance ([`rnd/io/yahoo.py`](src/rnd/io/yahoo.py)); a licensed feed ([`rnd/io/marketdata.py`](src/rnd/io/marketdata.py)) is used instead when a `MARKETDATA_TOKEN` secret is set. Days in between are missing, not filled in.
+The same pipeline runs on the real market every trading day. A [GitHub Actions job](.github/workflows/live.yml) downloads the SPXW closing chain (as of about 16:15 ET) and fits two PM-settled expiries: the front expiry (0–1 day) and the one closest to a week out. It then appends the diagnostics to [`results/live/history.csv`](results/live/history.csv). Until 2026-11-19 the chain came from Cboe's public delayed-quote JSON; on 2026-11-20 that endpoint began refusing automated requests (HTTP 403), so the job now reads the same delayed quotes from Yahoo Finance ([`rnd/io/yahoo.py`](src/rnd/io/yahoo.py)); a licensed feed ([`rnd/io/marketdata.py`](src/rnd/io/marketdata.py)) is used instead when a `MARKETDATA_TOKEN` secret is set. Days in between are missing, not filled in.
 
 ![Latest live fit](results/live/latest_front.png)
 

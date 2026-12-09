@@ -45,6 +45,48 @@ from rnd.io.cboe import asof_time, chain_from_table, parse_cboe_delayed, settlem
 
 ET = "America/New_York"
 OUT = ROOT / "results" / "live"
+EARLIEST_FIT = (16, 20)      # ET. The workflow is started every hour; the daily fit waits for this.
+SESSION = ("09:30", "16:00")
+
+
+def too_early(now_et: pd.Timestamp) -> bool:
+    """True on a weekday between the open and EARLIEST_FIT.
+
+    The series is one fit per trading day from the closing chain (as-of about 16:15 ET),
+    which is what all but two of its rows have always been: GitHub started the "late
+    session" slots after the close. It is also the better chain. On 2026-12-09 a run
+    did start during the session, at 14:36 ET, and the raw quotes held 64 and 67
+    executable arbitrage violations against 0 or 1 on every closing chain: a delayed
+    feed read while prices move is not one snapshot. So the workflow asks for a run
+    every hour and this rule decides which one fits. Any run after the close will do,
+    however late, because the closing quotes stay up until the next open.
+    """
+    m = now_et.hour * 60 + now_et.minute
+    return now_et.weekday() < 5 and 9 * 60 + 30 <= m < EARLIEST_FIT[0] * 60 + EARLIEST_FIT[1]
+
+
+def drop_intraday(hist: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """(closing-chain rows, rows fitted during the session).
+
+    Rows with an as-of time inside the session do not belong to the series: their
+    horizon is not the usual one and, with a delayed feed, their quotes are not one
+    snapshot. They are removed from history.csv; the commit that added them stays in
+    the repository's history.
+    """
+    if not len(hist):
+        return hist, hist
+    t = hist["asof_et"].astype(str).str[11:16]
+    intraday = (t >= SESSION[0]) & (t < SESSION[1])
+    return hist[~intraday].reset_index(drop=True), hist[intraday]
+
+
+def step_output(key: str, value) -> None:
+    """Hand a value to later workflow steps (a no-op outside GitHub Actions)."""
+    import os
+    path = os.environ.get("GITHUB_OUTPUT")
+    if path:
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(f"{key}={value}\n")
 
 
 def candidate_expiries(listed, now: pd.Timestamp) -> list:
@@ -188,6 +230,12 @@ def main():
     ap.add_argument("--file")
     ap.add_argument("--boot", type=int, default=100)
     a = ap.parse_args()
+    now_et = pd.Timestamp.now(tz=ET)
+    if not a.file and too_early(now_et):
+        print(f"{now_et:%a %H:%M} ET: the daily fit waits until "
+              f"{EARLIEST_FIT[0]}:{EARLIEST_FIT[1]:02d} ET; nothing downloaded")
+        step_output("fitted", 0)
+        return
     payload = json.load(open(a.file)) if a.file else download()
     fetched = pd.Timestamp.now(tz="UTC")
     if payload.get("fetched_utc"):
@@ -201,6 +249,11 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     hist_p = OUT / "history.csv"
     hist = pd.read_csv(hist_p) if hist_p.exists() else pd.DataFrame()
+    hist, dropped = drop_intraday(hist)
+    for r in dropped.itertuples(index=False):
+        print(f"removing the in-session row {r.asof_et} / {r.expiry} from the series")
+        stamp = pd.Timestamp(r.asof_et).strftime("%Y%m%dT%H%M%S")
+        (OUT / "cdf" / f"{stamp}_{r.expiry}.csv").unlink(missing_ok=True)
     rows, errors = [], []
     for label, exp in pick_expiries(df, asof).items():
         # one fit per expiry per trading day: the first run that sees the day's chain wins
@@ -219,10 +272,12 @@ def main():
     if rows:
         new = pd.DataFrame(rows)
         hist = pd.concat([hist, new], ignore_index=True) if len(hist) else new
-        hist.to_csv(hist_p, index=False, float_format="%.6g")
         (OUT / "latest.json").write_text(json.dumps(rows, indent=2, default=float))
+    if rows or len(dropped):
+        hist.to_csv(hist_p, index=False, float_format="%.6g")
     print(json.dumps({"asof_et": str(asof), "fitted": [r["expiry"] for r in rows], "errors": errors},
                      indent=2))
+    step_output("fitted", len(rows))
     if errors and not rows:
         raise SystemExit(1)
 

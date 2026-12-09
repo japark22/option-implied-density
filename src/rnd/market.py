@@ -50,6 +50,7 @@ INDEXES = {
 }
 DEFAULT_MOVES = (-10, -5, -2, 2, 5, 10)
 STALE_MINUTES = 45          # delayed feed is ~15 minutes; older than this means the market was closed
+MAX_HARD_ARBITRAGE = 5      # closing chains show 0 or 1; dozens mean the quotes are not one snapshot
 MIN_QUOTES = 12
 MAX_RMSE_HALFSPREADS = 2.0
 
@@ -106,7 +107,8 @@ class Implied:
     chain: OptionChain
     tu: TotalUncertainty
     base: FitResult
-    warnings: list = field(default_factory=list)
+    warnings: list = field(default_factory=list)     # reasons to distrust this fit
+    notes: list = field(default_factory=list)        # things to know that are not faults
     seconds: dict = field(default_factory=dict)      # wall time of the download and of the fit
 
     # ---- the distribution -------------------------------------------------
@@ -180,7 +182,7 @@ class Implied:
             model=self.tu.best, models_in_band="+".join(self.tu.ensembles),
             rmse_halfspreads=float(s["rmse_halfspreads"]),
             frac_inside_spread=float(s["frac_inside_spread"]), n_quotes=int(s["n_quotes"]),
-            hard_arbitrage=int(arb["n_hard"]), warnings=list(self.warnings))
+            hard_arbitrage=int(arb["n_hard"]), warnings=list(self.warnings), notes=list(self.notes))
 
     def report(self, moves=DEFAULT_MOVES, extra: Optional[list] = None) -> str:
         """Plain-text summary. ``extra`` is a list of (label, Estimate) rows to append."""
@@ -213,6 +215,7 @@ class Implied:
               f"{s['frac_inside_spread'] * 100:.0f}% of {s['n_quotes']} quotes priced inside the bid-ask, "
               f"{s['hard_arbitrage']} executable arbitrage in the raw quotes"]
         L += [f"warning: {w}" for w in self.warnings]
+        L += [f"note: {n}" for n in self.notes]
         L.append("Risk-neutral probabilities: what option prices imply, not a forecast. "
                  "The band covers bid-ask noise and the choice of smile model.")
         return "\n".join(L)
@@ -262,13 +265,19 @@ def implied(ticker: str = "SPX", expiry=None, days: float = 30.0, n_boot: int = 
     t2 = time.perf_counter()
     base = tu.ensembles[tu.best].base
 
-    warnings = []
+    warnings, notes = [], []
     if not european:
         warnings.append("American-style options: early exercise is ignored, so this is an approximation")
     age_min = (fetched.tz_convert(ET) - asof).total_seconds() / 60.0
     if age_min > STALE_MINUTES:
-        warnings.append(f"the newest trade is {age_min / 60.0:.1f} hours old; the market was probably "
-                        "closed, and quotes outside the session are less reliable")
+        notes.append(f"the newest trade is {age_min / 60.0:.1f} hours old, so this is the market "
+                     f"as it stood at {asof:%Y-%m-%d %H:%M} ET, not now")
+    n_hard = int(summarize(quote_arbitrage(chain, base.fwd))["n_hard"])
+    if n_hard >= MAX_HARD_ARBITRAGE:
+        # A delayed feed that is read while prices move returns quotes from different
+        # moments, and they contradict each other. The fit then describes no single market.
+        warnings.append(f"the raw quotes hold {n_hard} executable arbitrage violations, so they were "
+                        "not all current at the same moment; treat the shape with caution")
     if base.fit.n_quotes < MIN_QUOTES:
         warnings.append(f"only {base.fit.n_quotes} usable quotes; the tails are extrapolated")
     if base.fit.rmse_halfspreads > MAX_RMSE_HALFSPREADS:
@@ -277,4 +286,5 @@ def implied(ticker: str = "SPX", expiry=None, days: float = 30.0, n_boot: int = 
     spot = meta.get("underlying_price")
     return Implied(ticker=yt, name=name, root=root, european=european, asof=asof, fetched=fetched,
                    spot=float(spot) if spot else None, chain=chain, tu=tu, base=base, warnings=warnings,
+                   notes=notes,
                    seconds={"download": t1 - t0, "fit": t2 - t1})

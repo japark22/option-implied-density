@@ -1,16 +1,19 @@
 name: live
 
-# Fit the real SPXW chain once per trading day near the close and log diagnostics to
+# Fit the real SPXW closing chain once per trading day and log diagnostics to
 # results/live/. Quotes come from Yahoo Finance (about 15 minutes delayed); Cboe's public
-# JSON, used until 2026-11-19, now refuses automated requests. Yahoo's index-option
-# quotes are only reliable while the market is open, so the slots sit late in the
-# session (19:40 UTC = 14:40 EST / 15:40 EDT; 20:40 UTC = 15:40 EST) with a backup;
-# history.csv keeps one fit per expiry per trading day, so later runs add nothing.
+# JSON, used until 2026-11-19, now refuses automated requests.
+#
+# GitHub starts this repository's scheduled runs hours late (the 19:40 UTC slot of
+# 2026-12-08 ran at 04:21 UTC), so a start time cannot be chosen. A run is requested
+# every hour instead, and live_fit.py decides: during the session it does nothing; the
+# first run after 16:20 ET fits the closing chain; and history.csv keeps one fit per
+# expiry per trading day, so later runs add nothing. Any hour of the night will do,
+# because the closing quotes stay up until the next open. The scorecard and the README
+# example follow a new fit.
 on:
   schedule:
-    - cron: "40 19 * * 1-5"
-    - cron: "40 20 * * 1-5"
-    - cron: "20 21 * * 1-5"
+    - cron: "23 * * * 1-6"      # Saturday too: Friday's close may only be reached then
   workflow_dispatch:
 
 permissions:
@@ -33,22 +36,25 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: pip install -e ".[dev]"
-      - run: python scripts/live_fit.py
+      - id: fit
+        run: python scripts/live_fit.py
         env:
           MARKETDATA_TOKEN: ${{ secrets.MARKETDATA_TOKEN }}   # optional: licensed feed instead of Yahoo
       - name: score past fits against realised closes
+        if: steps.fit.outputs.fitted != '0' || github.event_name == 'workflow_dispatch'
         run: python scripts/score_live.py || echo "::warning::scorecard step failed; fits are still committed"
-      # A run that GitHub starts hours late sees quotes from a closed market. Such an
-      # example is kept only if there is nothing better: it never replaces one that was
-      # made during the session.
+      # The example is made from the same closing chain as the fit. If the quotes turn out
+      # to contradict each other (the command warns about arbitrage violations), a clean
+      # example already in the README is kept.
       - name: refresh the README example with today's S&P 500 output
+        if: steps.fit.outputs.fitted != '0' || github.event_name == 'workflow_dispatch'
         run: |
           python -m rnd SPX --days 30 --plot /tmp/example_spx.png > /tmp/example_spx.txt 2> /tmp/rnd.err \
             || { echo "::warning::README example not refreshed: $(tail -1 /tmp/rnd.err)"; exit 0; }
           echo "::notice title=rnd SPX::$(tail -1 /tmp/rnd.err)"
           old=results/live/example_spx.txt
-          if grep -q "hours old" /tmp/example_spx.txt && [ -f "$old" ] && ! grep -q "hours old" "$old"; then
-            echo "::notice::quotes are from a closed market; keeping the in-session example"
+          if grep -q "arbitrage violations" /tmp/example_spx.txt && [ -f "$old" ] && ! grep -q "arbitrage violations" "$old"; then
+            echo "::notice::the new quotes contradict each other; keeping the clean example"
             exit 0
           fi
           mv /tmp/example_spx.txt "$old" && mv /tmp/example_spx.png results/live/example_spx.png
