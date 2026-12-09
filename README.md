@@ -24,23 +24,23 @@ This is the command's real output on the latest run. The block is rewritten by C
 $ rnd SPX
 S&P 500 (SPXW)  expiry 2027-01-08 16:00 ET  31.0 days
 quotes as of 2026-12-08 16:14:45 ET
-forward 7,245.72   spot 7,257.08   at-the-money implied vol 18.3%
+forward 7,240.08   spot 7,257.08   at-the-money implied vol 18.3%
 
 implied range at expiry
-  median                7,334.31
-  68% of the weight     6,908.42 to 7,594.05   (-4.8% to +4.6%)
-  90% of the weight     6,472.73 to 7,746.08   (-10.8% to +6.7%)
+  median                7,328.14
+  68% of the weight     6,882.88 to 7,589.47   (-5.2% to +4.6%)
+  90% of the weight     6,467.93 to 7,738.49   (-10.9% to +6.6%)
 
 probability at expiry              estimate   band
-  below 6,531.37 (-10%)                5.8%   5.8 to 5.9%
-  below 6,894.23 (-5%)                15.4%   15.3 to 15.5%
-  below 7,111.94 (-2%)                27.4%   27.3 to 27.5%
-  above 7,402.22 (+2%)                40.9%   40.7 to 41.1%
-  above 7,619.93 (+5%)                13.4%   13.3 to 13.5%
-  above 7,982.79 (+10%)               0.65%   0.64 to 0.66%
+  below 6,531.37 (-10%)                6.1%   5.8 to 6.3%
+  below 6,894.23 (-5%)                16.6%   16.2 to 16.9%
+  below 7,111.94 (-2%)                27.6%   27.2 to 28.0%
+  above 7,402.22 (+2%)                40.0%   39.4 to 40.4%
+  above 7,619.93 (+5%)                13.2%   12.9 to 13.4%
+  above 7,982.79 (+10%)               0.58%   0.51 to 0.62%
 
-fit: spline, pricing error 0.57 half-spreads, 86% of 179 quotes priced inside the bid-ask, 0 executable arbitrage in the raw quotes
-warning: the newest trade is 11.0 hours old; the market was probably closed, and quotes outside the session are less reliable
+fit: spline, pricing error 0.56 half-spreads, 89% of 179 quotes priced inside the bid-ask, 7 executable arbitrage in the raw quotes
+warning: the newest trade is 11.1 hours old; the market was probably closed, and quotes outside the session are less reliable
 Risk-neutral probabilities: what option prices imply, not a forecast. The band covers bid-ask noise and the choice of smile model.
 ```
 <!-- live-example:end -->
