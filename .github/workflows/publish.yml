@@ -1,0 +1,43 @@
+name: publish
+
+# Builds the package and uploads it to PyPI when a GitHub release is published.
+# Uses PyPI trusted publishing: no token is stored in this repository. One-time setup
+# on PyPI: add a pending publisher for project "option-implied-density", owner
+# "japark22", repository "option-implied-density", workflow "publish.yml",
+# environment "pypi".
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install build twine
+      - run: python -m build
+      - run: twine check dist/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  pypi:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1

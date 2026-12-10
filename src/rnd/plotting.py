@@ -1,9 +1,12 @@
 """Matplotlib helpers with a consistent, restrained style (light background, PNG output)."""
 from __future__ import annotations
 
+import sys
+
 import matplotlib
 
-matplotlib.use("Agg")
+if "ipykernel" not in sys.modules:      # headless scripts and CI; notebooks keep inline plots
+    matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import matplotlib.ticker  # noqa: E402
 

@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "option-implied-density: option-implied probability distributions with error bars, validated on known answers"
+type: software
+authors:
+  - family-names: Park
+    given-names: Jungan
+repository-code: "https://github.com/japark22/option-implied-density"
+license: MIT
+version: 0.2.0
+keywords:
+  - options
+  - risk-neutral density
+  - Breeden-Litzenberger
+  - implied volatility
+  - SVI

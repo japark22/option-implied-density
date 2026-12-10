@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,9 +8,24 @@ version = "0.2.0"
 description = "The probability distribution implied by option prices, with bid-ask and model-risk error bars, validated on known answers"
 readme = "README.md"
 requires-python = ">=3.10"
-license = {text = "MIT"}
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [{name = "Jungan Park"}]
+keywords = ["options", "risk-neutral density", "Breeden-Litzenberger", "implied volatility", "SVI", "SPX"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+    "Intended Audience :: Financial and Insurance Industry",
+    "Intended Audience :: Science/Research",
+    "Topic :: Office/Business :: Financial :: Investment",
+    "Topic :: Scientific/Engineering :: Mathematics",
+]
 dependencies = ["numpy>=2.0", "scipy>=1.11", "pandas>=2.0", "matplotlib>=3.7", "yfinance>=0.2.50"]
+
+[project.urls]
+Homepage = "https://github.com/japark22/option-implied-density"
+Quickstart = "https://colab.research.google.com/github/japark22/option-implied-density/blob/main/examples/quickstart.ipynb"
+Scorecard = "https://github.com/japark22/option-implied-density/blob/main/results/live/SCORECARD.md"
 
 [project.scripts]
 rnd = "rnd.__main__:main"

@@ -1,5 +1,11 @@
 # option-implied-density
 
+[![tests](https://github.com/japark22/option-implied-density/actions/workflows/tests.yml/badge.svg)](https://github.com/japark22/option-implied-density/actions/workflows/tests.yml)
+[![live fit](https://github.com/japark22/option-implied-density/actions/workflows/live.yml/badge.svg)](https://github.com/japark22/option-implied-density/actions/workflows/live.yml)
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/japark22/option-implied-density/blob/main/examples/quickstart.ipynb)
+![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
+[![MIT licence](https://img.shields.io/badge/licence-MIT-green)](LICENSE)
+
 **What do option prices say will happen? One command turns an option chain into a probability distribution, with error bars, and a test that shows when those error bars are wrong.**
 
 ![What option prices imply for the S&P 500 about 30 days out](results/live/example_spx.png)
@@ -7,6 +13,8 @@
 *Redrawn after every US close by [CI](.github/workflows/live.yml) from the closing quotes. The curve is the distribution the option market is trading; the band is how far bid-ask noise and the choice of smile model can move it.*
 
 ## Try it
+
+No install: [open the quickstart in Colab](https://colab.research.google.com/github/japark22/option-implied-density/blob/main/examples/quickstart.ipynb) and run all cells.
 
 ```bash
 pip install git+https://github.com/japark22/option-implied-density
@@ -215,6 +223,7 @@ src/rnd/       market.py (rnd.implied: ticker to distribution) · __main__.py (t
                black.py · chain.py (parity forward, OTM table) · smile.py (SVI, spline) · density.py (BL)
                bootstrap.py (quote + model uncertainty) · arbitrage.py · validation.py · synthetic.py · io/
 scripts/       known_answer_study.py · live_fit.py · score_live.py · update_readme_example.py · fit_cboe_snapshot.py
+examples/      quickstart.ipynb (the Colab notebook)
 results/       study outputs (CSV, markdown, figure) and live/ real-chain fits - all generated
 docs/          METHODOLOGY.md (derivations, design choices, references)
 ```
