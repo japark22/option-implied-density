@@ -168,15 +168,15 @@ class TotalUncertainty:
 def total_uncertainty(chain: OptionChain, n_boot: int = 100, seed: int = 0, grid_n: int = 801,
                       methods=("svi", "spline"), max_rmse_halfspreads: float = 2.0,
                       n_jobs: int = 1) -> TotalUncertainty:
-    ens = {}
+    ens, why = {}, []
     for i, m in enumerate(methods):
         try:
             ens[m] = bootstrap_rnd(chain, n_boot=n_boot, method=m, seed=seed + i, grid_n=grid_n,
                                    n_jobs=n_jobs)
-        except Exception:  # noqa: BLE001 - a fitter may legitimately fail on a thin chain
-            continue
+        except Exception as e:  # noqa: BLE001 - a fitter may legitimately fail on a thin chain
+            why.append(f"{m}: {type(e).__name__}: {str(e)[:120]}")
     if not ens:
-        raise RuntimeError("no smile fitter succeeded")
+        raise RuntimeError("no smile fitter succeeded (" + "; ".join(why) + ")")
     best = min(ens, key=lambda m: ens[m].base.fit.rmse_halfspreads)
     # A fitter that cannot price the quotes is rejected, not averaged in.
     cut = max(max_rmse_halfspreads, 1.5 * ens[best].base.fit.rmse_halfspreads)
