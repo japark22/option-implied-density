@@ -47,3 +47,19 @@ def test_run_writes_history_once_per_asof(tmp_path, monkeypatch):
     assert (h["hard_arbitrage"] == 0).all() and (h["negative_mass"] < 1e-6).all()
     assert abs(h.loc[h["label"] == "front", "hours_to_expiry"].iloc[0] - 23.75) < 1e-6
     assert (tmp_path / "live" / "latest_front.png").exists()
+
+
+def test_a_chain_without_quotes_is_nothing_to_fit_not_a_failure(tmp_path, monkeypatch, capsys):
+    # Friday evening to Sunday night Yahoo shows SPX options with no bid or ask
+    monkeypatch.setattr(live, "OUT", tmp_path / "live")
+    f = tmp_path / "chain.json"
+    _payload(f)
+    p = json.loads(f.read_text())
+    for o in p["data"]["options"]:
+        o["bid"] = o["ask"] = 0.0
+    f.write_text(json.dumps(p))
+    monkeypatch.setattr(sys, "argv", ["live_fit.py", "--file", str(f), "--boot", "3"])
+    live.main()                                          # returns instead of exiting with an error
+    out = capsys.readouterr().out
+    assert "::notice title=live::no two-sided SPXW quotes" in out
+    assert not (tmp_path / "live" / "history.csv").exists()

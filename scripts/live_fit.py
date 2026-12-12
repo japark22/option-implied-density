@@ -225,6 +225,9 @@ def save_cdf(rnd, row):
     pd.DataFrame({"x": x, "cdf": rnd.cdf(x)}).to_csv(p, index=False, float_format="%.6g")
 
 
+NO_QUOTES = "two-sided call and put quotes"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--file")
@@ -279,6 +282,13 @@ def main():
                      indent=2))
     step_output("fitted", len(rows))
     if errors and not rows:
+        if all(NO_QUOTES in e for e in errors):
+            # Between sessions (Friday evening to Sunday night, and some evenings) Yahoo shows
+            # SPX options with no bid or ask. There is nothing to fit, which is not a fault;
+            # a later hourly run fits the chain once quotes are back.
+            print(f"::notice title=live::no two-sided SPXW quotes as of {fetched:%Y-%m-%d %H:%M} UTC; "
+                  "nothing to fit until quotes return")
+            return
         raise SystemExit(1)
 
 
