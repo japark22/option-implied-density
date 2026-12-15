@@ -30,24 +30,25 @@ This is the command's real output on the latest run. The block is rewritten by C
 <!-- live-example:start -->
 ```text
 $ rnd SPX
-S&P 500 (SPXW)  expiry 2027-01-08 16:00 ET  30.1 days
-quotes as of 2026-12-09 14:36:47 ET
-forward 7,232.37   spot 7,216.11   at-the-money implied vol 18.1%
+S&P 500 (SPXW)  expiry 2027-01-14 16:00 ET  31.0 days
+quotes as of 2026-12-14 16:13:16 ET
+forward 7,039.48   spot 6,984.58   at-the-money implied vol 19.8%
 
 implied range at expiry
-  median                7,110.82
-  68% of the weight     6,685.51 to 7,363.55   (-7.4% to +2.0%)
-  90% of the weight     6,286.37 to 7,696.32   (-12.9% to +6.7%)
+  median                7,128.42
+  68% of the weight     6,672.78 to 7,411.82   (-4.5% to +6.1%)
+  90% of the weight     6,252.84 to 7,565.66   (-10.5% to +8.3%)
 
 probability at expiry              estimate   band
-  below 6,494.50 (-10%)                5.3%   3.1 to 7.9%
-  below 6,855.30 (-5%)                22.0%   16.0 to 27.7%
-  below 7,071.79 (-2%)                34.5%   25.9 to 43.3%
-  above 7,360.43 (+2%)                21.3%   13.3 to 27.5%
-  above 7,576.92 (+5%)                13.1%   7.9 to 18.3%
-  above 7,937.72 (+10%)               0.28%   0.00 to 1.2%
+  below 6,286.12 (-10%)                5.5%   5.4 to 5.6%
+  below 6,635.35 (-5%)                14.4%   13.9 to 14.5%
+  below 6,844.89 (-2%)                25.0%   24.7 to 25.2%
+  above 7,124.27 (+2%)                50.5%   49.7 to 50.7%
+  above 7,333.81 (+5%)                24.7%   24.6 to 25.0%
+  above 7,683.04 (+10%)                1.8%   1.6 to 1.8%
 
-fit: spline, pricing error 0.56 half-spreads, 90% of 179 quotes priced inside the bid-ask, 27 executable arbitrage in the raw quotes
+fit: spline, pricing error 0.40 half-spreads, 96% of 69 quotes priced inside the bid-ask, 0 executable arbitrage in the raw quotes
+note: the newest trade is 14.9 hours old, so this is the market as it stood at 2026-12-14 16:13 ET, not now
 Risk-neutral probabilities: what option prices imply, not a forecast. The band covers bid-ask noise and the choice of smile model.
 ```
 <!-- live-example:end -->
