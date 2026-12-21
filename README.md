@@ -30,25 +30,25 @@ This is the command's real output on the latest run. The block is rewritten by C
 <!-- live-example:start -->
 ```text
 $ rnd SPX
-S&P 500 (SPXW)  expiry 2027-01-14 16:00 ET  31.0 days
-quotes as of 2026-12-14 16:13:16 ET
-forward 7,039.48   spot 6,984.58   at-the-money implied vol 19.8%
+S&P 500 (SPXW)  expiry 2027-01-20 16:00 ET  33.0 days
+quotes as of 2026-12-18 16:00:52 ET
+forward 7,347.44   spot 7,301.33   at-the-money implied vol 13.7%
 
 implied range at expiry
-  median                7,128.42
-  68% of the weight     6,672.78 to 7,411.82   (-4.5% to +6.1%)
-  90% of the weight     6,252.84 to 7,565.66   (-10.5% to +8.3%)
+  median                7,405.11
+  68% of the weight     7,091.94 to 7,626.70   (-2.9% to +4.5%)
+  90% of the weight     6,746.10 to 7,766.61   (-7.6% to +6.4%)
 
 probability at expiry              estimate   band
-  below 6,286.12 (-10%)                5.5%   5.4 to 5.6%
-  below 6,635.35 (-5%)                14.4%   13.9 to 14.5%
-  below 6,844.89 (-2%)                25.0%   24.7 to 25.2%
-  above 7,124.27 (+2%)                50.5%   49.7 to 50.7%
-  above 7,333.81 (+5%)                24.7%   24.6 to 25.0%
-  above 7,683.04 (+10%)                1.8%   1.6 to 1.8%
+  below 6,571.20 (-10%)                2.9%   2.8 to 3.0%
+  below 6,936.26 (-5%)                 9.3%   8.9 to 9.4%
+  below 7,155.30 (-2%)                20.1%   19.9 to 20.6%
+  above 7,447.36 (+2%)                43.0%   41.9 to 43.7%
+  above 7,666.40 (+5%)                11.9%   11.3 to 12.4%
+  above 8,031.46 (+10%)               0.29%   0.24 to 0.38%
 
-fit: spline, pricing error 0.40 half-spreads, 96% of 69 quotes priced inside the bid-ask, 0 executable arbitrage in the raw quotes
-note: the newest trade is 14.9 hours old, so this is the market as it stood at 2026-12-14 16:13 ET, not now
+fit: spline, pricing error 0.51 half-spreads, 95% of 66 quotes priced inside the bid-ask, 0 executable arbitrage in the raw quotes
+note: the newest trade is 56.9 hours old, so this is the market as it stood at 2026-12-18 16:00 ET, not now
 Risk-neutral probabilities: what option prices imply, not a forecast. The band covers bid-ask noise and the choice of smile model.
 ```
 <!-- live-example:end -->
