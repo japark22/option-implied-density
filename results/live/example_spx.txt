@@ -1,19 +1,20 @@
 S&P 500 (SPXW)  expiry 2027-01-22 16:00 ET  30.0 days
-quotes as of 2026-12-23 16:12:26 ET
-forward 7,405.09   spot 7,378.44   at-the-money implied vol 12.2%
+quotes as of 2026-12-23 16:14:37 ET
+forward 7,416.35   spot 7,378.44   at-the-money implied vol 12.0%
 
 implied range at expiry
-  median                7,457.00
-  68% of the weight     7,190.60 to 7,637.95   (-2.5% to +3.5%)
-  90% of the weight     6,888.48 to 7,756.33   (-6.6% to +5.1%)
+  median                7,466.17
+  68% of the weight     7,203.32 to 7,647.00   (-2.4% to +3.6%)
+  90% of the weight     6,909.98 to 7,767.27   (-6.3% to +5.3%)
 
 probability at expiry              estimate   band
-  below 6,640.60 (-10%)                2.1%   2.1 to 2.2%
-  below 7,009.52 (-5%)                 7.8%   7.8 to 7.9%
-  below 7,230.87 (-2%)                18.9%   18.9 to 19.0%
-  above 7,526.01 (+2%)                35.9%   35.8 to 36.0%
-  above 7,747.36 (+5%)                 5.5%   5.5 to 5.5%
-  above 8,116.28 (+10%)               0.21%   0.21 to 0.22%
+  below 6,640.60 (-10%)                2.0%   1.9 to 2.0%
+  below 7,009.52 (-5%)                 7.3%   7.3 to 7.4%
+  below 7,230.87 (-2%)                18.0%   17.9 to 18.1%
+  above 7,526.01 (+2%)                37.8%   37.7 to 38.0%
+  above 7,747.36 (+5%)                 6.2%   6.1 to 6.2%
+  above 8,116.28 (+10%)               0.24%   0.24 to 0.25%
 
-fit: spline, pricing error 0.49 half-spreads, 93% of 238 quotes priced inside the bid-ask, 0 executable arbitrage in the raw quotes
+fit: spline, pricing error 0.47 half-spreads, 95% of 237 quotes priced inside the bid-ask, 0 executable arbitrage in the raw quotes
+note: the newest trade is 13.5 hours old, so this is the market as it stood at 2026-12-23 16:14 ET, not now
 Risk-neutral probabilities: what option prices imply, not a forecast. The band covers bid-ask noise and the choice of smile model.
