@@ -16,5 +16,5 @@ probability at expiry              estimate   band
   above 8,174.02 (+10%)               0.14%   0.08 to 0.21%
 
 fit: spline, pricing error 0.55 half-spreads, 93% of 146 quotes priced inside the bid-ask, 4 executable arbitrage in the raw quotes
-note: the newest trade is 4.9 hours old, so this is the market as it stood at 2026-12-24 13:14 ET, not now
+note: the newest trade is 9.0 hours old, so this is the market as it stood at 2026-12-24 13:14 ET, not now
 Risk-neutral probabilities: what option prices imply, not a forecast. The band covers bid-ask noise and the choice of smile model.
